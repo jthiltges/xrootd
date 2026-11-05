@@ -45,9 +45,18 @@ namespace XrdCl
     log->Debug( UtilityMsg, "Running the prepare fork handler for process %d",
                 pid );
 
-    pMutex.Lock();
+    pForkMutex.Lock();
+
+    //--------------------------------------------------------------------------
+    // Stopping the PostMaster joins the JobManager workers, which run jobs
+    // with cancellation disabled. A job may need pMutex to finish (e.g.
+    // ~FileStateHandler unregistering itself), so pMutex is taken only once
+    // the workers are gone.
+    //--------------------------------------------------------------------------
     if( pPostMaster )
       pPostMaster->Stop();
+
+    pMutex.Lock();
     pFileTimer->Lock();
 
     //--------------------------------------------------------------------------
@@ -91,6 +100,8 @@ namespace XrdCl
       (*itFs)->UnLock();
 
     pFileTimer->UnLock();
+    pMutex.UnLock();
+
     //--------------------------------------------------------------------------
     // A fork in an exit handler after the stop at exit must not start the
     // threads again: they would then run during the cleanup of OpenSSL and
@@ -99,7 +110,7 @@ namespace XrdCl
     if( pPostMaster && !gStoppedAtExit.load( std::memory_order_relaxed ) )
       pPostMaster->Start();
 
-    pMutex.UnLock();
+    pForkMutex.UnLock();
   }
 
   //------------------------------------------------------------------------
@@ -138,5 +149,6 @@ namespace XrdCl
     }
 
     pMutex.UnLock();
+    pForkMutex.UnLock();
   }
 }
