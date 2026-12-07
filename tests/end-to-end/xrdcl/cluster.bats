@@ -77,6 +77,11 @@ gtest() {
     gtest
 }
 
+@test "ThreadingTest.ForkDuringCloseTest" {
+    require_fork_handler
+    gtest
+}
+
 @test "ZipTest.ExtractTest" {
     gtest
 }
